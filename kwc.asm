@@ -29,10 +29,6 @@ _start:
                 js              .read_loop
 
                 call            comparator
-                ;cmp             BYTE [buffer + rax], `\n`
-                
-                jnz             .next_byte
-                inc             r9
                 jmp             .next_byte
 
 .eof:
@@ -90,7 +86,20 @@ comparator:
                 je              .lines
 .lines:
                 cmp             BYTE [buffer + rax], `\n`
+                jz              .inc
                 jmp             .break
+.words:
+                cmp             BYTE [buffer + rax], 0x20
+                jz              .inc
+
+                cmp             BYTE [buffer + rax], 0x1E; after last space char
+                jns             .break
+
+                cmp             BYTE [buffer + rax], 0x09; first space char
+                js              .break
+                // fall throught
+.inc:
+                inc             r9
 .break:
                 ret
 
