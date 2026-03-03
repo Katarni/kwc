@@ -6,65 +6,110 @@ STDIN:          equ             0
 STDOUT:         equ             1
 STDERR:         equ             2
 
+SPACE_BEGIN:    equ             0x09
+SPACE_END:      equ             0x0E
+SPACE_CODE:     equ             0x20
+NEW_LINE:       equ             0x0A
+
 section         .text
                 global          _start
 _start:
-                xor             r8, r8; mode
-                xor             r9, r9; counter
+                xor             r12, r12; line cntr
+                xor             r13, r13; word cntr
+                xor             r14, r14; char cntr
+                xor             r15, r15; byte cntr
+
+                mov             r10, 1; word flag
 
                 ; init read syscall
                 xor             edi, edi; STDIN
                 mov             rsi, buffer
                 mov             rdx, BUFFER_SZ
 .read_loop:
-                xor             eax, eax; SYS_READ
+                xor             rax, rax; SYS_READ
                 syscall
 
-                test            eax, eax
+                test            rax, rax
                 jz              .eof
                 js              exit_error
 
-.next_byte:
-                dec             rax
-                js              .read_loop
+                add             r15, rax
 
-                call            comparator
+                xor             r8, r8; iter
+.next_byte:
+                cmp             r8, rax
+                jz              .read_loop
+
+                mov             r11b, BYTE [buffer + r8]  
+                
+                cmp             BYTE r11b, NEW_LINE
+                jnz             .word_cmp        
+                inc             r12
+.word_cmp:
+                cmp             BYTE r11b, SPACE_CODE
+                jz              .space
+
+                cmp             BYTE r11b, SPACE_BEGIN
+                js              .word
+
+                cmp             BYTE r11b, SPACE_END
+                jns             .word
+.space:
+                mov             r10, 1; set word flag
+                jmp             .increase_iter
+.word:
+                add             r13, r10
+                xor             r10, r10
+
+.increase_iter:
+                inc             r8
                 jmp             .next_byte
 
 .eof:
+                mov             rdi, r12 
+                mov             rsi, SPACE_CODE
+                call            print
+
+                mov             rdi, r13
+                mov             rsi, SPACE_CODE
+                call            print
+
+                mov             rdi, r15
+                mov             rsi, NEW_LINE
                 call            print
 
                 mov             eax, SYS_EXIT
                 xor             edi, edi; zero exit code
                 syscall
 
+; rdi -- number
+; rsi -- end char
 print:
-                lea             rsi, [rsp - 1]; save stack pointer
-                mov             rax, r9
+                lea             r8, [rsp - 1]; save stack pointer
+                mov             rax, rdi
 
-                mov             BYTE [rsi], `\n`
+                mov             BYTE [r8], sil
 
-
-                mov             r10d, 10; division base
+                mov             r9d, 10; division base
 .next_digit:    
                 xor             edx, edx
-                div             r10
+                div             r9
 
                 add             dl, '0'
 
-                dec             rsi
-                mov             [rsi], dl
+                dec             r8
+                mov             [r8], dl
 
                 test            rax, rax
                 jnz             .next_digit
                 
                 mov             eax, SYS_WRITE
                 mov             edi, STDOUT
-                ;mov             rsi, rsi
+                mov             rsi, r8
 
                 ; rdx = rsp - rsi
                 mov             rdx, rsp
-                sub             rdx, rsi
+                sub             rdx, r8
 
                 syscall
 
@@ -80,28 +125,7 @@ exit_error:
                 mov             eax, SYS_EXIT
                 mov             edi, 1
                 syscall
-
-comparator:
-                cmp             r8, 0; lines mode
-                je              .lines
-.lines:
-                cmp             BYTE [buffer + rax], `\n`
-                jz              .inc
-                jmp             .break
-.words:
-                cmp             BYTE [buffer + rax], 0x20
-                jz              .inc
-
-                cmp             BYTE [buffer + rax], 0x1E; after last space char
-                jns             .break
-
-                cmp             BYTE [buffer + rax], 0x09; first space char
-                js              .break
-                // fall throught
-.inc:
-                inc             r9
-.break:
-                ret
+                
 
 section         .bss
 buffer:         resb            BUFFER_SZ
