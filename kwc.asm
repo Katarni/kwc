@@ -10,15 +10,28 @@ SPACE_BEGIN:    equ             0x09
 SPACE_END:      equ             0x0E
 SPACE_CODE:     equ             0x20
 NEW_LINE:       equ             0x0A
+FLAG_CODE:      equ             0x2D
 
 section         .text
                 global          _start
 _start:
+                xor             bl, bl; mode flags
+
+                pop             QWORD rax
+.read_flags:
+                dec             rax
+               
+                pop             QWORD rsi
+                cmp             BYTE [rsi], FLAG_CODE
+                jne             exit_read_flags
+.exit_read_flags:
+                push            rsi
+
+                xor             rbp, rbp; max line length
                 xor             r12, r12; line cntr
                 xor             r13, r13; word cntr
-                xor             r14, r14; char cntr
+                xor             r14, r14; char cntr (idk how i should do chars)
                 xor             r15, r15; byte cntr
-
                 mov             r10, 1; word flag
 
                 ; init read syscall
@@ -118,8 +131,8 @@ print:
 exit_error:
                 mov             eax, SYS_WRITE
                 mov             edi, STDERR
-                mov             rsi, reader_error
-                mov             rdx, READER_ERORR_SZ
+                mov             rsi, reader_err
+                mov             rdx, READER_ERR_SZ
                 syscall
 
                 mov             eax, SYS_EXIT
@@ -132,5 +145,5 @@ buffer:         resb            BUFFER_SZ
 BUFFER_SZ:      equ             4096
 
 section         .rodata
-reader_error:     db              `read error\n`
-READER_ERORR_SZ:  equ             $ - reader_error
+reader_err:     db              `read error\n`
+READER_ERR_SZ:  equ             $ - reader_err
